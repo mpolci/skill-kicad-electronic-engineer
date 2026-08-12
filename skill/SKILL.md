@@ -14,13 +14,53 @@ Use the `kicad-mixelpixx` MCP server as the tool for reading and modifying `.kic
 
 Follow this order:
 
-1. Identify the electrical goal: function, rails, signals, interfaces, constraints, environment, and safety class.
-2. Define a short change contract: intended object changes, intended net changes, and invariants that must not change.
-3. Locate the relevant KiCad project files and determine whether the target is an in-progress schematic, a completed block, or a release candidate.
-4. Prepare any targeted verification artifact needed for the requested change.
-5. Use `kicad-mixelpixx` to inspect or modify `.kicad_sch` files instead of editing them as plain text.
-6. Verify the resulting structure, visual layout, targeted connectivity, and electrical intent.
-7. Report concrete recommendations, verification evidence, residual risks, and any assumptions.
+1. Identify the electrical goal, affected scope, constraints, and design maturity.
+2. Read the project instructions and the owning documents relevant to the affected components, nets, or board area.
+3. For a non-trivial edit, define the intended object and net changes plus the invariants that must not change.
+4. Use `kicad-mixelpixx` to inspect or modify `.kicad_sch` files instead of editing them as plain text.
+5. Implement the smallest coherent change.
+6. Verify the affected structure and electrical intent with checks proportional to the change and its risk.
+7. Report the result, evidence, assumptions, and residual risks concisely.
+
+Scale investigation and verification to the scope and risk of the request. Do
+not turn a local edit into a full design audit. Inspect and modify only the
+affected components, nets, and authoritative documents. Report unrelated
+discrepancies without fixing them. Reserve broad document, netlist, PCB, and
+release checks for requests that require them.
+
+## Project Documentation And Source Of Truth
+
+Follow project instructions when they define source-of-truth conventions.
+Otherwise use the ownership map below. Match documents by purpose and project
+scope, not only by exact filename: names may be plain, such as `bom.md`, or
+qualified with a device, variant, or experiment name.
+
+| Document | Owned information |
+| --- | --- |
+| `bom*.md` | Component selection and implementation identity: references, values, manufacturer and part numbers, package or footprint, quantities, variants, DNP state, and sourcing-critical notes |
+| `netlist*.md` | Intended electrical connectivity: net names, component and connector pin assignments, signal direction, voltage domains, interfaces, and power connections |
+| `pcb_design_rules*.md` | Physical implementation constraints: stackup, placement, routing, trace and via sizing, clearances, grounding and return paths, EMI/EMC, thermal, mechanical, and manufacturing rules |
+| `overview*.md` | Project scope, functional goals, architecture, major design decisions, system-level constraints, variants, and design rationale |
+| `validations*.md` | Verification plans and evidence: calculations, simulations, measurements, test results, pass/fail status, exceptions, and unresolved validation work |
+
+Keep each fact in its owning document:
+
+- Avoid duplicating information across documents when a cross-reference is sufficient.
+- Repeat information only when implementation or validation would otherwise be ambiguous, and identify the owning document.
+- Record validation evidence in `validations*.md`; do not use validation results as an alternative design definition.
+- When editing or reviewing `netlist*.md`, ensure it accounts for every component listed in the applicable `bom*.md`. Document each connection or explicitly mark the component as unconnected, non-electrical, or not fitted.
+
+Read only the owning documents needed for the requested work. If an owning
+document and the KiCad implementation conflict within the affected scope, apply
+any precedence defined by the project. If precedence is unclear or resolution
+would materially change the requested design, report the exact conflict and ask
+for a decision. Report out-of-scope conflicts without fixing them.
+
+Update an owning document only when the requested change intentionally changes
+design intent and the project workflow requires it to stay in sync. Do not
+create missing documentation unless the user requests it or the project
+instructions require it. Never change a document merely to rationalize an
+existing KiCad mismatch.
 
 ## Use The Tool
 
@@ -55,31 +95,33 @@ If the user asks for a PCB change, support the task through schematic consistenc
 
 ## API-First Guardrails
 
-Before changing a schematic with `kicad-mixelpixx`:
+Choose the preflight checks that match the operation:
 
-1. Confirm the symbol libraries used by the project resolve correctly.
-2. Confirm the API can read the target component, pins, and pin coordinates.
-3. If API pin mapping, coordinates, or label anchors are missing, either stop or fall back to embedded symbol coordinates using the KiCad Coordinate Guardrails below.
-4. For MCUs and dense symbols, verify pin distribution by side before placing labels.
+- For property-only edits, confirm the target component and current property value.
+- For symbol creation or replacement, confirm that the required libraries resolve and that the instantiated pin set is correct.
+- For moves, wires, or labels, confirm the target pins and usable absolute pin coordinates.
+- For label placement on MCUs or dense symbols, verify pin distribution by side.
+- If pin coordinates or label anchors are missing, either stop or use the embedded-symbol fallback in the KiCad Coordinate Guardrails below.
 
 When the API view and the schematic disagree:
 
-- Treat the instantiated symbol in the schematic and its embedded symbol definition as authoritative.
+- Treat the instantiated symbol in the schematic and its embedded symbol definition as authoritative for interpreting the current KiCad artifact only.
+- Do not let that implementation-level authority override the canonical project documents.
 - Compare the embedded symbol pin numbers with the placed component pin set before saving.
 - Do not trust an external library pin map blindly if the schematic already embeds a symbol.
 
-After every edit/save cycle:
-
-1. Re-read the affected component and the edited labels, wires, or flags.
-2. Verify the instantiated pin set still matches the embedded symbol definition.
-3. Check that labels landed on the intended pin or explicit wire stub.
-4. Inspect the diff for large unrelated rewrites before considering the change complete.
+After each mutation, re-read the affected objects and inspect the diff for
+unrelated rewrites. Verify pin sets after symbol creation or replacement, and
+verify label or wire attachment after connectivity edits. Do not run
+coordinate-specific checks for property-only changes.
 
 If the API save rewrites large portions of the schematic or introduces structural mismatches, stop, explain the risk, and prefer a safe recovery path over repeated blind writes.
 
 ## KiCad CLI Verification
 
-Use KiCad CLI for independent, non-destructive verification, never to edit a
+Use KiCad CLI for independent, non-destructive verification when the change
+needs evidence beyond an API re-read. Treat adding or moving symbols, fields,
+wires, or net labels as requiring visual evidence. Never use the CLI to edit a
 schematic. In this environment it is:
 
 ```text
@@ -90,16 +132,15 @@ Confirm it is available before use. Put generated artifacts in a temporary
 directory unless the user asks to retain them. Do not use `sch upgrade` or
 `pcb drc --refill-zones --save-board` during verification.
 
-Before a non-trivial change, state the expected component/pin/net delta. After
-saving with Mixelpixx, re-read the changed objects, then inspect a PDF or SVG of
-the affected sheet. Select additional checks only when they fit:
+Select checks based on the affected artifact and risk; do not run every check by
+default:
 
 | Change | CLI check | Acceptance rule |
 | --- | --- | --- |
-| Every material schematic edit | `sch export pdf` or `sch export svg` | Changed symbols, labels, wires, and their readability match the intent |
+| Geometry, labels, or layout changed | `sch export pdf` or `sch export svg` | Changed objects are readable, correctly attached, and free of unintended overlaps |
 | Connectivity needing proof | `sch export netlist --format kicadsexpr` before/after | Only the expected local net/pin delta is present |
-| Part data | `sch export bom` | Value, footprint, fields, DNP, and variant are correct |
-| Synchronized PCB | `pcb drc --schematic-parity` and, when appropriate, `pcb drc` | Board consistency is as expected |
+| Part data needing independent confirmation | `sch export bom` | Value, footprint, fields, DNP, and variant are correct |
+| Change affecting a synchronized PCB | `pcb drc --schematic-parity` and, when appropriate, `pcb drc` | Board consistency is as expected |
 
 Do not run ERC as part of the normal edit loop. Run `sch erc --format json` only
 when the user asks for it, when diagnosing an issue, or at an explicit completion
@@ -107,22 +148,9 @@ or release gate. Its result is diagnostic: a new violation does not veto a
 user-requested change unless the task explicitly requires ERC compliance. Use
 `--exit-code-violations` only for an agreed release gate.
 
-End the task as `accepted`, `accepted_with_exceptions`, or `blocked`, and report
-the visual review, selected checks, and remaining PCB/firmware/hardware validation.
-
-## Bundled Verification Tool
-
-Use `scripts/export_schematic_artifacts.sh` when repeatable KiCad CLI evidence is needed after a schematic inspection or edit:
-
-```text
-scripts/export_schematic_artifacts.sh <absolute-schematic-path> <new-output-directory> [--erc]
-```
-
-Pass a new, empty output directory. The script exports a PDF, BOM, and
-S-expression netlist without modifying the schematic. Pass `--erc` only for
-diagnosis or an agreed completion or release gate. Inspect the generated
-artifacts and report their location; do not treat the script's successful exit
-status as proof that the electrical intent is correct.
+For an explicitly requested design review or release gate, state whether the
+result is `accepted`, `accepted_with_exceptions`, or `blocked`. For ordinary
+work, summarize only the checks performed and any relevant residual risks.
 
 ## KiCad Coordinate Guardrails
 
@@ -197,17 +225,22 @@ When suggesting a component, include the reason it fits and any critical caveat.
 
 ### Create Or Modify Schematics
 
-When building or changing a circuit:
+For a new circuit or topology-level change:
 
 1. Define the block diagram and signal/power boundaries.
 2. Confirm connector pinout, net naming, grounding strategy, and voltage domains.
 3. Define the expected delta and the targeted verification needed.
-4. Run the API preflight: library resolution, component lookup, pin lookup, and coordinate availability.
-5. Implement the smallest coherent change with `kicad-mixelpixx`, then re-read it.
-6. Visually inspect the affected sheet, then run the selected CLI checks and inspect diff scope.
-7. Summarize the result, exceptions, and remaining PCB, firmware, or hardware validation.
+4. Apply the relevant API preflight and independent checks described above.
 
-Prefer clear hierarchical organization, stable net labels, readable sheet structure, and explicit wire stubs when label placement on vertical pins would otherwise be ambiguous.
+For a local modification, skip architecture-level steps that do not influence
+the requested result and inspect only the affected objects and nets.
+
+Use simple provisional placement and do not reorganize the surrounding sheet
+unless the user requests layout work. Keep new or modified objects free of
+unintended overlaps. For net labels attached to component pins, set
+justification so the text extends away from the symbol body: right-justify
+labels on left-side pins and left-justify labels on right-side pins. Render the
+affected area and correct only the new or modified objects.
 
 ### Support PCB Decisions
 
@@ -245,25 +278,15 @@ Avoid:
 
 ## Technical Heuristics
 
-Apply these heuristics by default:
+Apply only the heuristics relevant to the requested scope and design maturity.
+Use them as review prompts, not as automatic requirements, and do not add
+components or features solely to satisfy a heuristic.
 
-- Place at least one local bulk capacitor per rail entry and local high-frequency decoupling near each IC supply pin group.
-- Verify every connector pin against voltage domain, direction, default state, and fault case.
-- Prefer test points on rails, resets, communication buses, and critical debug signals.
-- Keep analog references, sense lines, and fast switching nodes clearly separated.
-- Check that pull-up and pull-down values are consistent with leakage, speed, and startup timing.
-- Review resistor power rating and capacitor voltage derating, not only nominal values.
-- Confirm that regulator dropout, compensation constraints, and transient response still fit the design.
-- Confirm MCU boot straps, reset circuitry, programming header, and clock source assumptions.
-
-## MCP Dependency Note
-
-This skill depends on the globally configured `kicad-mixelpixx` MCP server for
-schematic work. Use its file-oriented schematic tools with absolute paths and
-verify every mutation by re-reading the affected objects. Use KiCad CLI, when
-available, for independent visual, netlist, BOM, and PCB-parity evidence. Use ERC
-only on request, for diagnosis, or at an agreed completion gate.
-
-Treat direct file edits as prohibited during normal work. If the MCP is
-unavailable or produces a structural mismatch, stop and report the issue rather
-than selecting an alternative tool or silently editing the file.
+- Check whether the affected rail needs local bulk capacitance and high-frequency decoupling near its IC supply pins.
+- Verify affected connector pins against voltage domain, direction, default state, and relevant fault cases.
+- Consider test points when debugging, manufacturing, or service requirements justify them.
+- Keep affected analog references, sense lines, and fast switching nodes appropriately separated.
+- Check relevant pull-up and pull-down values against leakage, speed, and startup timing.
+- Review resistor power rating and capacitor voltage derating where those components are in scope.
+- Confirm regulator dropout, compensation constraints, and transient response when changing the power path.
+- Confirm MCU boot straps, reset circuitry, programming access, and clock assumptions when those functions are affected.
