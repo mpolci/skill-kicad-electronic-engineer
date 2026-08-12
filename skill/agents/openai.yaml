@@ -1,0 +1,4 @@
+interface:
+  display_name: "KiCad Electronics Engineer"
+  short_description: "Design and review KiCad electronics"
+  default_prompt: "Use $kicad-electronics-engineer to review the power tree in this KiCad project."

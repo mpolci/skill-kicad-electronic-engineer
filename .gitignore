@@ -1,0 +1,14 @@
+# macOS
+.DS_Store
+
+# Python tooling used during skill development
+__pycache__/
+*.py[cod]
+.venv/
+
+# KiCad local state and recovery files
+*.kicad_prl
+*-backups/
+
+# Generated development-test artifacts
+development/tests/artifacts/
