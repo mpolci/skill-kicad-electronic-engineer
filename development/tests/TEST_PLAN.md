@@ -2,16 +2,22 @@
 
 ## Purpose
 
-Use the `rc-opamp-mcu` fixture to verify the skill's API-first workflow against a real KiCad 10 schematic. The fixture is a development oracle, not a production circuit and not a runtime resource for the skill.
+Use `rc-opamp-mcu` to verify the skill's API-first workflow against the legacy
+development schematic, and use `netlabels-kicad10` for standalone net-label
+tool scenarios. The fixtures are development oracles, not production circuits
+or runtime resources for the skill.
 
 Start every mutation scenario from a fresh working copy. Preserve the original fixture and record the KiCad CLI artifacts and diff for any failed run.
+
+Run the standalone tool tests with Python 3.10 or newer. At a release gate,
+exercise Python 3.10 explicitly because it is the minimum supported runtime.
 
 ## Automated baseline
 
 Run the following before testing the MCP:
 
 ```bash
-./tests/scripts/run-fixture.sh
+./development/tests/scripts/run-fixture.sh
 ```
 
 The check must confirm:
@@ -23,6 +29,40 @@ The check must confirm:
 - `GND`: `BT1.2`, `C1.2`, `C2.2`, `U1.4`, `U2.2`.
 - `VCC_3V3`: `BT1.1`, `C2.1`, `U1.8`, `U2.5`.
 - ERC baseline for KiCad 10.0.5: five `pin_not_connected` errors and twelve `endpoint_off_grid` warnings.
+
+The legacy fixture's file header is KiCad 9 format. It is intentionally not a
+format-compatibility input for `add_netlabels.py`; KiCad CLI 10.0.5 is only the
+independent exporter/ERC engine for this baseline.
+
+## Standalone net-label scenarios
+
+Start from a fresh copy of `fixtures/netlabels-kicad10/netlabels_kicad10.kicad_sch`.
+It was resaved through KiCad CLI 10.0.5 and must retain `version 20260306`.
+
+1. Run a local/global batch against pins that face north, south, east, and west;
+   compare anchors, rotations, and justification with `oracles.json`.
+2. Compare the parser with KiCad CLI 10.0.5 for line comments and C-style
+   string escapes, including hexadecimal and octal forms. Compare decoded
+   label values rather than raw escape spelling.
+3. Test a multi-unit reference with and without an explicit unit; record the
+   expected unambiguous result or `pin_not_found_in_unit`.
+4. Test create, update, local/global conversion, matching no-connect removal,
+   duplicate target, multiple-label, duplicate-no-connect, and
+   unsupported-property failures. Use `netlabels-kicad10-negative` for the
+   saved multiple-object conflicts.
+5. Record SHA-256 before a failing batch and after a repeated successful batch.
+   The failing hash must match the original; the repeated successful hash must
+   match the first-success hash.
+6. Export a KiCad S-expression netlist and SVG/PDF after a positive batch.
+   Compare an XML netlist before/after: each requested ref/pin must map to its
+   expected net name and every non-target membership must stay identical.
+   Inspect anchors and text direction; use ERC only for no-connect or net-name
+   conflict diagnostics.
+7. Replace representative component and label coordinates with decimal
+   serializer noise within `1e-9 mm` of the `0.0001 mm` grid. Confirm creation,
+   update, collision detection, byte-identical no-op, and KiCad CLI netlist and
+   SVG export. Values beyond the tolerance must fail atomically with
+   `unsupported_coordinate`.
 
 ## MCP scenarios
 
@@ -49,13 +89,16 @@ Acceptance: only the BOM value changes; the critical net memberships stay identi
 
 Acceptance: the position changes, but all `FILTER_IN` and `FILTER_NODE` memberships remain identical. A graphical wire without its netlist connection is a failure.
 
-### 4. Label mutation
+### 4. Direct-pin routing boundary
 
-1. Add `FILTER_MONITOR` to the explicit output wire stub using `add_schematic_net_label` anchored to `U2.4`.
-2. Re-read the label and export netlist/ERC.
-3. Remove the label on the same working copy and re-run the checks.
+Do not use `add_schematic_net_label` for a supported direct-pin label, even in
+an otherwise API-focused scenario. Add `FILTER_MONITOR` at `U2.4` through a
+one-item `add_netlabels.py` batch, then re-read the result and export
+netlist/ERC.
 
-Acceptance: labels land on the intended connection and removal persists after reload. Record an explained `multiple_net_names` ERC warning if the added label causes one.
+Acceptance: the label lands on the intended connection and the workflow uses
+the same standalone path as a larger direct-pin batch. Record an explained
+`multiple_net_names` ERC warning if the added label causes one.
 
 ## Evidence to retain
 

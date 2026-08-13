@@ -11,10 +11,15 @@ The installable package is [`skill/`](skill/). Everything in [`development/`](de
 - Circuit analysis: power trees, interfaces, timing, protection, component ratings and constraints.
 - Component and footprint recommendations grounded in electrical fit, implementation and lifecycle risk.
 - KiCad schematic changes through the `kicad-mixelpixx` MCP server.
+- Declarative, atomic local/global labels directly on schematic pins, from one
+  operation to a larger batch, through a standalone KiCad 10 script.
 - Verification of changed schematics through visual exports, netlists, BOMs and, when appropriate, PCB parity and DRC checks.
 - PCB-oriented review: placement, return paths, decoupling, EMI/EMC, connector robustness and manufacturability.
 
-The skill is intentionally conservative: it requires the schematic MCP for `.kicad_sch` mutations and stops if the tool cannot read or safely write the target file. It does not directly edit `.kicad_pcb` files.
+The skill is intentionally conservative: it requires the schematic MCP for
+`.kicad_sch` mutations except the deliberately narrow standalone direct-pin
+net-label operation, and stops if the selected tool cannot safely complete its
+operation. It does not directly edit `.kicad_pcb` files.
 
 ## Requirements
 
@@ -24,6 +29,8 @@ The skill is intentionally conservative: it requires the schematic MCP for `.kic
   ```text
   /Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli
   ```
+- Python 3.10 or newer for the standalone net-label tool; no third-party
+  runtime Python dependencies are required.
 
 ## Use it
 
@@ -34,6 +41,16 @@ Use $kicad-electronics-engineer to review the power tree in this KiCad project.
 ```
 
 It is also designed to trigger for KiCad-related requests involving schematic design or review, component selection, connectivity, footprints, power and interface analysis, or PCB guidance tied to a KiCad project.
+
+## Direct pin net labels
+
+The installable skill includes `scripts/add_netlabels.py` for a small,
+declarative operation: add or reconcile local/global labels by `reference + pin`
+in one atomic batch, including a one-item batch. Its operational contract,
+examples, limits, and required follow-up verification live in
+[`skill/references/add-netlabels.md`](skill/references/add-netlabels.md).
+Technical design and decisions live under
+[`development/docs/`](development/docs/).
 
 ## Installation
 
@@ -59,7 +76,11 @@ Restart Codex if the skill does not appear immediately. To distribute it to othe
 
 ## Development
 
-The installable content is isolated in [`skill/`](skill/): [`skill/SKILL.md`](skill/SKILL.md), its `agents/` metadata and reusable `scripts/`. Fixtures, test plans and test scripts stay in [`development/tests/`](development/tests/), so they are not part of the loaded skill.
+The installable content is isolated in [`skill/`](skill/):
+[`skill/SKILL.md`](skill/SKILL.md), its `agents/` metadata, agent-facing
+`references/`, and reusable `scripts/`. Fixtures, test plans and test scripts
+stay in [`development/tests/`](development/tests/), so they are not part of the
+loaded skill.
 
 Validate the skill after every substantive update:
 
@@ -73,6 +94,12 @@ Run the reproducible KiCad CLI baseline check with:
 ./development/tests/scripts/run-fixture.sh
 ```
 
+Run the standalone tool's unit and KiCad CLI integration tests with:
+
+```bash
+python3 -m unittest discover -s development/tests -p 'test_*.py' -v
+```
+
 For MCP mutations, follow [`development/tests/TEST_PLAN.md`](development/tests/TEST_PLAN.md). Each run starts from a fresh copy of the fixture; verify visual output and a before/after netlist whenever connectivity needs proof.
 
 ## Repository layout
@@ -82,9 +109,12 @@ For MCP mutations, follow [`development/tests/TEST_PLAN.md`](development/tests/T
 ├── skill/              # Installable skill package
 │   ├── SKILL.md        # Agent instructions and trigger metadata
 │   ├── agents/         # Codex UI metadata
+│   ├── references/     # Agent-facing operational documentation
 │   └── scripts/        # Reusable runtime tools
 ├── development/
-│   └── tests/          # Fixture, checks and MCP test plan
+│   ├── docs/           # Technical design and decision records
+│   │   └── decisions/  # Architecture decision records
+│   └── tests/          # Fixtures, oracles, and verification
 ├── README.md           # Project front page
 └── .gitignore
 ```

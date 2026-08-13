@@ -1,6 +1,6 @@
 ---
 name: kicad-electronics-engineer
-description: Expert electronic engineering support for designing, reviewing, modifying, and creating circuits in KiCad. Use when Codex needs to choose components, analyze analog or digital circuits, review power trees and interfaces, edit or create `.kicad_sch` schematics with `kicad-mixelpixx`, suggest footprints and connectivity, or give PCB-oriented guidance tied to a KiCad project.
+description: Expert electronic engineering support for designing, reviewing, modifying, and creating circuits in KiCad. Use when Codex needs to choose components, analyze analog or digital circuits, review power trees and interfaces, edit or create `.kicad_sch` schematics with `kicad-mixelpixx` or the bundled direct-pin net-label tool, suggest footprints and connectivity, or give PCB-oriented guidance tied to a KiCad project.
 ---
 
 # KiCad Electronics Engineer
@@ -8,7 +8,12 @@ description: Expert electronic engineering support for designing, reviewing, mod
 ## Overview
 
 Act as a senior electronics engineer working inside a KiCad project.
-Use the `kicad-mixelpixx` MCP server as the tool for reading and modifying `.kicad_sch` files. Use KiCad CLI as an independent, non-destructive verifier and artifact generator. Pair both with solid engineering judgment on topology, components, footprints, constraints, and manufacturability.
+Use the bundled standalone script for every supported direct-pin local/global
+net-label change, whether the request contains one label or many. Use the
+`kicad-mixelpixx` MCP server for reading and for all other schematic changes.
+Use KiCad CLI as an independent, non-destructive verifier and artifact
+generator. Pair these tools with solid engineering judgment on topology,
+components, footprints, constraints, and manufacturability.
 
 ## Quick Start
 
@@ -17,7 +22,10 @@ Follow this order:
 1. Identify the electrical goal, affected scope, constraints, and design maturity.
 2. Read the project instructions and the owning documents relevant to the affected components, nets, or board area.
 3. For a non-trivial edit, define the intended object and net changes plus the invariants that must not change.
-4. Use `kicad-mixelpixx` to inspect or modify `.kicad_sch` files instead of editing them as plain text.
+4. For one or more supported direct-pin net-label operations, read
+   [`references/add-netlabels.md`](references/add-netlabels.md) and use its
+   standalone script. For every other `.kicad_sch` mutation, use
+   `kicad-mixelpixx` instead of editing the file as plain text.
 5. Implement the smallest coherent change.
 6. Verify the affected structure and electrical intent with checks proportional to the change and its risk.
 7. Report the result, evidence, assumptions, and residual risks concisely.
@@ -62,10 +70,28 @@ create missing documentation unless the user requests it or the project
 instructions require it. Never change a document merely to rationalize an
 existing KiCad mismatch.
 
-## Use The Tool
+## Direct Pin Net Labels
 
-Use `kicad-mixelpixx` whenever the task touches `.kicad_sch` content.
-Treat the API path as the default for both reads and writes.
+For every supported operation that adds or reconciles a local/global label
+directly on a component pin, use `scripts/add_netlabels.py`. Read
+[`references/add-netlabels.md`](references/add-netlabels.md) before invoking
+it. The script is the approved exception to the API-first mutation workflow:
+it operates without `kicad-mixelpixx` or a running KiCad process, validates the
+entire batch atomically, and is idempotent.
+
+A JSON array containing one operation is a one-item batch. Do not route that
+operation through Mixelpixx merely because only one label was requested.
+
+Use it only within its documented KiCad 10 format, root-sheet, label-type, and
+geometry limits. It does not inspect the connected net, grid, or collision
+geometry. After a geometry or connectivity-relevant batch, verify the changed
+area with KiCad CLI netlist and SVG/PDF exports.
+
+## Use The Schematic API
+
+For all schematic reads and mutations outside the supported direct-pin
+net-label scope, use `kicad-mixelpixx`. Treat the API path as the default for
+both reads and writes.
 
 For every schematic operation, pass the absolute `.kicad_sch` path in the tool's
 `schematicPath` argument. Do not rely on an implicit loaded-schematic state.
@@ -76,8 +102,10 @@ Prefer these Mixelpixx operations:
 - `edit_schematic_component` for value, footprint, reference, and custom-property changes
 - `move_schematic_component` with `preserveWires: true` for moving wired symbols
 - `add_schematic_wire` with endpoint pin snapping for new connections
-- `add_schematic_net_label` with `componentRef` and `pinNumber` for labels on pins
 - `generate_netlist` and `export_netlist` for tool-local inspection when useful
+
+Do not use `add_schematic_net_label` as an alternate path for a supported
+direct-pin label. This rule applies equally to one-item and multi-item batches.
 
 If `kicad-mixelpixx` is unavailable or fails its preflight, stop and report the
 blocker. Do not switch to another schematic MCP or edit the file directly.
@@ -93,13 +121,15 @@ Prefer the tool for:
 Do not hand-edit `.kicad_sch` raw text. If Mixelpixx produces a structural mismatch or apparent damage, preserve the current file, stop, and report the issue.
 If the user asks for a PCB change, support the task through schematic consistency checks, footprint selection, pin mapping verification, placement guidance, routing considerations, and DFM/EMC review. State clearly when direct `.kicad_pcb` editing is outside the available tooling.
 
-## API-First Guardrails
+## Schematic API Guardrails
 
 Choose the preflight checks that match the operation:
 
 - For property-only edits, confirm the target component and current property value.
 - For symbol creation or replacement, confirm that the required libraries resolve and that the instantiated pin set is correct.
-- For moves, wires, or labels, confirm the target pins and usable absolute pin coordinates.
+- For moves and wires, confirm the target pins and usable absolute pin coordinates.
+- For supported direct-pin net labels, use the standalone tool and its documented
+  exact pin resolution instead of assembling repeated API label calls.
 - For label placement on MCUs or dense symbols, verify pin distribution by side.
 - If pin coordinates or label anchors are missing, either stop or use the embedded-symbol fallback in the KiCad Coordinate Guardrails below.
 
@@ -237,10 +267,9 @@ the requested result and inspect only the affected objects and nets.
 
 Use simple provisional placement and do not reorganize the surrounding sheet
 unless the user requests layout work. Keep new or modified objects free of
-unintended overlaps. For net labels attached to component pins, set
-justification so the text extends away from the symbol body: right-justify
-labels on left-side pins and left-justify labels on right-side pins. Render the
-affected area and correct only the new or modified objects.
+unintended overlaps. For supported direct-pin net labels, use the standalone tool;
+it derives the cardinal orientation and justification. Render the affected area
+and correct only the new or modified objects.
 
 ### Support PCB Decisions
 

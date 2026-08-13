@@ -1,0 +1,18 @@
+{
+  "format_version": "20260306",
+  "saved_with": "KiCad CLI 10.0.5 via sch upgrade --force",
+  "pin_orientation_oracles": [
+    {"reference": "R1", "pin": "1", "direction": "N", "label": "ORACLE_TOP", "type": "local", "at": [59.69, 55.88, 90], "justify": ["left", "bottom"]},
+    {"reference": "R3", "pin": "2", "direction": "S", "label": "ORACLE_BOTTOM", "type": "local", "at": [119.38, 63.5, 270], "justify": ["right", "bottom"]},
+    {"reference": "U1", "pin": "1", "direction": "E", "label": "ORACLE_RIGHT", "type": "local", "at": [123.19, 110.49, 0], "justify": ["left", "bottom"]},
+    {"reference": "J1", "pin": "2", "direction": "W", "label": "ORACLE_LOCAL", "type": "local", "at": [54.61, 90.17, 180], "justify": ["right", "bottom"]},
+    {"reference": "R2", "pin": "1", "direction": "N", "label": "ORACLE_GLOBAL_N", "type": "global", "at": [90.17, 55.88, 90], "justify": ["left"]},
+    {"reference": "R4", "pin": "2", "direction": "S", "label": "ORACLE_GLOBAL_S", "type": "global", "at": [149.86, 63.5, 270], "justify": ["right"]},
+    {"reference": "U1", "pin": "7", "direction": "E", "label": "ORACLE_GLOBAL_E", "type": "global", "at": [157.48, 110.49, 0], "justify": ["left"]},
+    {"reference": "J1", "pin": "3", "direction": "W", "label": "ORACLE_GLOBAL_W", "type": "global", "at": [54.61, 92.71, 180], "justify": ["right"]},
+    {"reference": "R5", "pin": "1", "direction": "W", "label": "ORACLE_ROT90", "type": "local", "at": [176.53, 59.69, 180], "justify": ["right", "bottom"]},
+    {"reference": "R6", "pin": "1", "direction": "S", "label": "ORACLE_ROT180", "type": "global", "at": [209.55, 63.5, 270], "justify": ["right"]},
+    {"reference": "R7", "pin": "1", "direction": "E", "label": "ORACLE_MIRROR_X", "type": "local", "at": [184.15, 85.09, 0], "justify": ["left", "bottom"]},
+    {"reference": "R8", "pin": "1", "direction": "N", "label": "ORACLE_MIRROR_Y", "type": "global", "at": [209.55, 81.28, 90], "justify": ["left"]}
+  ]
+}
