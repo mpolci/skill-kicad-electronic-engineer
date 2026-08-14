@@ -11,7 +11,7 @@ including a single label represented as a one-item batch.
 python3 /absolute/path/to/add_netlabels.py SCHEMATIC.kicad_sch BATCH_SOURCE
 ```
 
-Python 3.10 or later is required. The tool uses only the standard library.
+The tool runs with the system `python3` and uses only the standard library.
 
 `BATCH_SOURCE` is either an inline JSON array (the argument starts with `[`) or
 the path to a JSON file prefixed with `@`:
@@ -126,4 +126,7 @@ literal characters.
 The tool does not inspect wire connectivity or existing net names, enforce the
 connection grid, avoid graphic collisions, move objects, or run ERC. After a
 geometric or connectivity-relevant batch, independently export a netlist and
-SVG/PDF with KiCad CLI and inspect the affected area.
+SVG/PDF with KiCad CLI and inspect the affected area. Resolve `kicad-cli` from
+`PATH`; on a standard macOS KiCad application install, also check
+`/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli` before reporting that
+the verifier is unavailable.

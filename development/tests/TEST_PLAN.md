@@ -9,8 +9,7 @@ or runtime resources for the skill.
 
 Start every mutation scenario from a fresh working copy. Preserve the original fixture and record the KiCad CLI artifacts and diff for any failed run.
 
-Run the standalone tool tests with Python 3.10 or newer. At a release gate,
-exercise Python 3.10 explicitly because it is the minimum supported runtime.
+Run the standalone tool tests with the system `python3`.
 
 ## Automated baseline
 
@@ -33,6 +32,53 @@ The check must confirm:
 The legacy fixture's file header is KiCad 9 format. It is intentionally not a
 format-compatibility input for `add_netlabels.py`; KiCad CLI 10.0.5 is only the
 independent exporter/ERC engine for this baseline.
+
+## Runtime contract checks
+
+The deterministic suite keeps `SKILL.md` within the recovery context budget,
+requires every runtime reference to be linked directly from it, and rejects a
+return to test-point-specific core policy. It also checks that the core keeps
+the raw-schematic-edit prohibition and a bounded KiCad CLI netlist path for
+independent connectivity proof.
+
+Do not turn exact prose or a component-specific workflow into a test oracle.
+Structural checks protect the routing and safety contract; behavioral tests
+must grade artifact invariants and forbidden fallbacks.
+
+## General behavioral scenarios
+
+Run `scripts/run_behavioral_eval.py --preflight-only`, then run the evaluator
+without that flag. It starts a new ephemeral Codex session for each scenario
+from an independent temporary fixture copy and isolated Codex home.
+
+### 1. Component property
+
+Ask naturally for `R1` to change from `10k` to `22k` in `rc-opamp-mcu`, with
+no tool name or call sequence in the prompt. Allow only the targeted component
+read and property-edit MCP capabilities.
+
+Acceptance: the schematic changes, KiCad CLI BOM reports `R1=22k`, all other
+BOM fields and references are unchanged, every XML net membership is
+identical, the skill was loaded, and the approved Mixelpixx property mutation
+was used. Valid targeted reads and verification commands may occur in any
+order.
+
+### 2. Direct-pin local label
+
+Ask naturally for local label `BEHAVIOR_MONITOR` on `R3.1` in
+`netlabels-kicad10`, again without naming an implementation tool. Do not expose
+an MCP server: exact pin resolution belongs to the bundled operation and final
+connectivity proof belongs to KiCad CLI for this task.
+
+Acceptance: the schematic changes, KiCad CLI maps `R3.1` to
+`/BEHAVIOR_MONITOR`, all non-target pin memberships and the BOM are unchanged,
+and the label appears in the exported SVG. The session must use the bundled
+direct-pin label boundary and must not patch raw schematic text.
+
+The evaluator is diagnostic evidence, not a replacement for the deterministic
+script, parser, fixture, and direct MCP capability tests. A transport,
+authentication, or required-server startup failure is an environment failure
+even if Codex emitted a thread id before the turn failed.
 
 ## Standalone net-label scenarios
 
@@ -65,6 +111,12 @@ It was resaved through KiCad CLI 10.0.5 and must retain `version 20260306`.
    `unsupported_coordinate`.
 
 ## MCP scenarios
+
+Run `scripts/run_mixelpixx_smoke.py --preflight-only` and then the full bounded
+smoke runner before manual MCP scenarios. It exercises each required operation
+through the real stdio MCP server on fresh copies and verifies final artifacts
+with KiCad CLI. Treat its broad-net probe as capability characterization, not a
+skill acceptance gate.
 
 ### 1. Preflight and reading
 

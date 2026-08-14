@@ -29,8 +29,8 @@ operation. It does not directly edit `.kicad_pcb` files.
   ```text
   /Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli
   ```
-- Python 3.10 or newer for the standalone net-label tool; no third-party
-  runtime Python dependencies are required.
+- The system `python3` for the standalone net-label tool; no third-party
+  runtime dependencies are required.
 
 ## Use it
 

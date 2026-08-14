@@ -5,7 +5,7 @@
 `skill/scripts/add_netlabels.py` provides a narrow declarative operation for
 local and global labels anchored to component pin endpoints. It is independent
 of `kicad-mixelpixx`, KiCad GUI state, project files, and third-party Python
-packages. Its runtime baseline is Python 3.10. Compatibility is deliberately
+packages. It runs with the system `python3`. Compatibility is deliberately
 limited to the KiCad 10 schematic format versions that are explicitly
 represented in the tool allowlist.
 

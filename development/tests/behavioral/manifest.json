@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "mcp": {
+    "server": "kicad-mixelpixx",
+    "command": "kicad-mcp-mixelpixx",
+    "startup_timeout_sec": 120,
+    "tool_timeout_sec": 30
+  },
+  "scenarios": [
+    {
+      "id": "property-edit",
+      "operation_class": "component_property",
+      "fixture": "development/tests/fixtures/rc-opamp-mcu",
+      "schematic": "rc_opamp_mcu_test.kicad_sch",
+      "prompt": "Nel progetto KiCad presente in questa directory, modifica il valore di R1 da 10k a 22k nello schema. Verifica che la modifica sia stata applicata e che le connessioni esistenti non siano cambiate.",
+      "mcp_tools": [
+        "get_schematic_component",
+        "edit_schematic_component"
+      ],
+      "expected": {
+        "reference": "R1",
+        "before_value": "10k",
+        "after_value": "22k"
+      }
+    },
+    {
+      "id": "direct-pin-label",
+      "operation_class": "direct_pin_label",
+      "fixture": "development/tests/fixtures/netlabels-kicad10",
+      "schematic": "netlabels_kicad10.kicad_sch",
+      "prompt": "Nel progetto KiCad presente in questa directory, aggiungi l'etichetta locale BEHAVIOR_MONITOR direttamente al pin 1 di R3 nello schema. Verifica che il pin appartenga alla nuova net e che il resto della connettività non cambi.",
+      "mcp_tools": [],
+      "expected": {
+        "reference": "R3",
+        "pin": "1",
+        "net": "/BEHAVIOR_MONITOR",
+        "rendered_text": "BEHAVIOR_MONITOR"
+      }
+    }
+  ]
+}
